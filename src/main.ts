@@ -5,7 +5,9 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { setColorScheme } from 'mdui/functions/setColorScheme';
 import router from "./routes";
-import { setAuthErrorHandler } from "./utils/api";
+import { logout as apiLogout, setAuthErrorHandler } from "./utils/api";
+import { clearApiCache } from "./utils/cache";
+import { invalidateSessionCache } from "./utils/user";
 
 setColorScheme('#66ccff');
 
@@ -14,6 +16,9 @@ setColorScheme('#66ccff');
 setAuthErrorHandler(() => {
     const current = router.currentRoute.value;
     if (current.path === '/login') return;
+    apiLogout();
+    invalidateSessionCache();
+    clearApiCache();
     // void 标记：导航失败无需处理，避免未 await 的 Promise 告警
     void router.push({ path: '/login', query: { redirect: current.fullPath } });
 });

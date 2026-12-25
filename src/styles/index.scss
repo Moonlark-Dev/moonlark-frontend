@@ -1,2 +1,23 @@
 @import url(https://fonts.googleapis.com/icon?family=Material+Icons);
 @import url(https://fonts.googleapis.com/icon?family=Material+Icons+Outlined);
+
+html.mobile-trade-lock,
+body.mobile-trade-lock {
+    margin: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    box-sizing: border-box;
+}
+
+body.mobile-trade-lock {
+    padding-bottom: 5rem;
+}
+
+body.mobile-trade-lock #app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}

@@ -45,6 +45,7 @@ export interface RequestOptions {
     method?: HttpMethod;
     body?: unknown;
     auth?: boolean;
+    silent?: boolean;
     signal?: AbortSignal;
 }
 
@@ -61,11 +62,25 @@ async function buildHeaders(auth: boolean): Promise<Record<string, string>> {
     return headers;
 }
 
+async function extractErrorDetail(response: Response): Promise<string | undefined> {
+    try {
+        const text = await response.text();
+        if (!text) return undefined;
+        const data = JSON.parse(text) as { detail?: unknown };
+        if (typeof data?.detail === "string" && data.detail.trim().length > 0) {
+            return data.detail.trim();
+        }
+    } catch {
+        // 非 JSON 响应或空响应体，回退到 statusText
+    }
+    return undefined;
+}
+
 /**
  * API 请求（路径相对于 API_URL）
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const { method = "GET", body, auth = true, signal } = options;
+    const { method = "GET", body, auth = true, silent = false, signal } = options;
     const headers = await buildHeaders(auth);
     const response = await fetch(`${API_URL}${path}`, {
         method,
@@ -74,8 +89,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         signal,
     });
     if (!response.ok) {
-        const error = new ApiError(response.status, response.statusText);
-        if (auth && response.status === 401) notifyAuthError(); // 携带凭据仍 401：会话已失效
+        const detail = await extractErrorDetail(response);
+        const error = new ApiError(response.status, detail ?? response.statusText, detail);
+        if (auth && !silent && response.status === 401) notifyAuthError(); // 携带凭据仍 401：会话已失效
         throw error;
     }
     return response.json();
@@ -85,7 +101,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
  * API 请求（使用完整 BASE_URL + uri，用于服务端返回的绝对路径）
  */
 export async function apiRequestFull<T>(uri: string, options: RequestOptions = {}): Promise<T> {
-    const { method = "GET", body, auth = true, signal } = options;
+    const { method = "GET", body, auth = true, silent = false, signal } = options;
     const headers = await buildHeaders(auth);
     const response = await fetch(`${BASE_URL}${uri}`, {
         method,
@@ -94,7 +110,10 @@ export async function apiRequestFull<T>(uri: string, options: RequestOptions = {
         signal,
     });
     if (!response.ok) {
-        throw new ApiError(response.status, response.statusText);
+        const detail = await extractErrorDetail(response);
+        const error = new ApiError(response.status, detail ?? response.statusText, detail);
+        if (auth && !silent && response.status === 401) notifyAuthError();
+        throw error;
     }
     return response.json();
 }
@@ -104,8 +123,8 @@ export async function apiRequestFull<T>(uri: string, options: RequestOptions = {
  */
 export async function apiCheck(path: string, options: RequestOptions = {}): Promise<boolean> {
     try {
-        const { signal } = options;
-        const headers = await buildHeaders(true);
+        const { auth = true, silent = false, signal } = options;
+        const headers = await buildHeaders(auth);
         const response = await fetch(`${API_URL}${path}`, {
             method: "GET",
             headers: {
@@ -114,7 +133,7 @@ export async function apiCheck(path: string, options: RequestOptions = {}): Prom
             },
             signal,
         });
-        if (response.status === 401) notifyAuthError();
+        if (auth && !silent && response.status === 401) notifyAuthError();
         return response.ok;
     } catch (error) {
         if (isAbortError(error)) throw error;
@@ -124,9 +143,11 @@ export async function apiCheck(path: string, options: RequestOptions = {}): Prom
 
 export class ApiError extends Error {
     status: number;
-    constructor(status: number, message: string) {
+    detail?: string;
+    constructor(status: number, message: string, detail?: string) {
         super(`API Error ${status}: ${message}`);
         this.status = status;
+        this.detail = detail;
     }
 }
 

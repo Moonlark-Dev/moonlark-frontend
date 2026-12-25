@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import {
     ApiError,
     apiCheck,
@@ -17,10 +18,18 @@ import { setCachedPrefix } from "./prefix";
 export { getSessionIDOrNull, getSessionID };
 
 /**
+ * 登录态版本号：每次登录、一键登录、登出或凭证轮换时递增，
+ * 供导航栏等组件响应式同步用户信息。
+ */
+export const authVersion = ref(0);
+let authEpoch = 0;
+
+/**
  * 登出：先请求服务端删除会话（旧版只清浏览器 cookie，服务端会话仍有效到过期），
  * 再清理本地凭据与缓存。服务端调用失败不阻塞本地登出——会话可能早已失效。
  */
 export async function logout(): Promise<void> {
+    authEpoch += 1;
     try {
         await apiRequest("/logout", { method: "POST" });
     } catch {
@@ -52,10 +61,23 @@ let loggedInInflight: Promise<boolean> | null = null;
 let userCache: CacheEntry<UserData> | null = null;
 let userInflight: Promise<UserData> | null = null;
 
-/** 登录 / 登出后清除会话缓存，避免读到过期的登录态 */
+/** 登录 / 登出后清除会话缓存并推进版本号，避免读到过期的登录态 */
 export function invalidateSessionCache(): void {
+    authEpoch += 1;
+    authVersion.value += 1;
     loggedInCache = null;
+    loggedInInflight = null;
     userCache = null;
+    userInflight = null;
+}
+
+/** 通知订阅者刷新当前会话状态（保留有效会话缓存） */
+export function notifyAuthChanged(): void {
+    authVersion.value += 1;
+}
+
+export function getAuthEpoch(): number {
+    return authEpoch;
 }
 
 export async function isLoggedIn(): Promise<boolean> {
@@ -64,14 +86,25 @@ export async function isLoggedIn(): Promise<boolean> {
         return loggedInCache.value;
     }
     if (!loggedInInflight) {
-        loggedInInflight = apiCheck("/users/me/permissions")
+        const epoch = authEpoch;
+        const req = apiCheck("/users/me/permissions", { silent: true })
             .then(value => {
-                loggedInCache = { value, cachedAt: Date.now() };
+                if (epoch === authEpoch) {
+                    if (value) {
+                        loggedInCache = { value: true, cachedAt: Date.now() };
+                    } else {
+                        apiLogout();
+                        loggedInCache = null;
+                    }
+                }
                 return value;
             })
             .finally(() => {
-                loggedInInflight = null;
+                if (loggedInInflight === req) {
+                    loggedInInflight = null;
+                }
             });
+        loggedInInflight = req;
     }
     return loggedInInflight;
 }
@@ -88,6 +121,12 @@ export interface LoginResult {
     activate_code: string;
     effective_time: number;
     /** 新版后端直接返回指令前缀，前端无需再请求 /prefix */
+    command_prefix?: string;
+}
+
+export interface OneClickLoginResult {
+    session_id: string;
+    user_id: string;
     command_prefix?: string;
 }
 
@@ -137,6 +176,22 @@ export async function login(userID: string, retentionDays?: number): Promise<Log
     return data;
 }
 
+/**
+ * 使用私聊发放的一次性验证码完成一键登录。
+ */
+export async function loginWithCode(code: string, retentionDays?: number): Promise<OneClickLoginResult> {
+    const data = await apiRequest<OneClickLoginResult>("/login/code", {
+        method: "POST",
+        body: retentionDays ? { code, retention_days: retentionDays } : { code },
+        auth: false,
+    });
+    setCookie("sessionID", data.session_id);
+    if (data.command_prefix != null) setCachedPrefix(data.command_prefix);
+    invalidateSessionCache();
+    clearApiCache();
+    return data;
+}
+
 export async function postChangeNickname(nickname: string): Promise<ResultWithMessage> {
     return apiRequest<ResultWithMessage>("/users/me", {
         method: "POST",
@@ -149,14 +204,20 @@ export async function getCurrentUser(): Promise<UserData> {
         return userCache.value;
     }
     if (!userInflight) {
-        userInflight = apiRequest<UserData>("/users/me")
+        const epoch = authEpoch;
+        const req = apiRequest<UserData>("/users/me")
             .then(value => {
-                userCache = { value, cachedAt: Date.now() };
+                if (epoch === authEpoch) {
+                    userCache = { value, cachedAt: Date.now() };
+                }
                 return value;
             })
             .finally(() => {
-                userInflight = null;
+                if (userInflight === req) {
+                    userInflight = null;
+                }
             });
+        userInflight = req;
     }
     return userInflight;
 }
@@ -198,10 +259,16 @@ export async function waitForActivation(signal: AbortSignal, deadline: number): 
                     `/login/pending?wait=${wait}`,
                     { signal },
                 );
-                if (data.activated) return { status: "activated", sessionId: data.session_id };
+                if (data.activated) {
+                    invalidateSessionCache();
+                    return { status: "activated", sessionId: data.session_id };
+                }
                 consecutiveFailures = 0;
             } else {
-                if (await apiCheck("/users/me/permissions", { signal })) return { status: "activated" };
+                if (await apiCheck("/users/me/permissions", { signal })) {
+                    invalidateSessionCache();
+                    return { status: "activated" };
+                }
                 const elapsed = Date.now() - startedAt;
                 await sleep(elapsed < 10_000 ? 1_000 : elapsed < 60_000 ? 2_000 : 4_000, signal);
             }
