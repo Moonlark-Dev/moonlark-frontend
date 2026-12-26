@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { setTheme } from 'mdui/functions/setTheme';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Theme } from "mdui/internal/theme";
-import { getCurrentUser, isLoggedIn, type UserData } from "@/utils/user";
+import { authVersion, getCurrentUser, isLoggedIn, type UserData } from "@/utils/user";
 import { useDark } from "@vueuse/core";
 
 const user = ref<UserData>();
@@ -18,8 +18,30 @@ const activeValue = computed(() => {
     return name === '' ? 'home' : name;
 });
 
+function hasPendingTradeCode(): boolean {
+    if (route.path === '/trade' && Boolean(route.query.code)) return true;
+    if (new URLSearchParams(window.location.search).get("code")) return true;
+    return window.location.hash.includes('/trade') && window.location.hash.includes('code=');
+}
+
+async function refreshUser() {
+    try {
+        user.value = await isLoggedIn() ? await getCurrentUser() : undefined;
+    } catch {
+        user.value = undefined;
+    }
+}
+
+watch(authVersion, () => {
+    void refreshUser();
+});
+
 onMounted(async () => {
-    user.value = await isLoggedIn() ? await getCurrentUser() : undefined;
+    changeTheme(darkMode.value);
+    await router.isReady();
+    if (!hasPendingTradeCode()) {
+        await refreshUser();
+    }
 });
 
 function changeTheme(dark: boolean) {
@@ -27,10 +49,6 @@ function changeTheme(dark: boolean) {
     const theme: Theme = dark ? "dark" : "light";
     setTheme(theme);
 }
-
-onMounted(() => {
-    changeTheme(darkMode.value);
-});
 
 function navigateTo(page: string) {
     const path = page === 'home' ? '/' : `/${page}`;
@@ -47,6 +65,8 @@ function navigateTo(page: string) {
         <mdui-fab size="small" icon="people--outlined" value="user" @click="navigateTo('user')" slot="top"></mdui-fab>
         <mdui-navigation-rail-item icon="home--outlined" value="home" @click="navigateTo('home')">主页
         </mdui-navigation-rail-item>
+        <mdui-navigation-rail-item icon="candlestick_chart--outlined" value="trade" @click="navigateTo('trade')">交易
+        </mdui-navigation-rail-item>
         <mdui-navigation-rail-item icon="list--outlined" value="rankings" @click="navigateTo('rankings')">排行
         </mdui-navigation-rail-item>
         <mdui-navigation-rail-item icon="menu_book--outlined" value="help" @click="navigateTo('help')">帮助
@@ -58,6 +78,8 @@ function navigateTo(page: string) {
     </mdui-navigation-rail>
     <mdui-navigation-bar v-else :value="activeValue" scroll-behavior="hide">
         <mdui-navigation-bar-item icon="home--outlined" value="home" @click="navigateTo('home')">主页
+        </mdui-navigation-bar-item>
+        <mdui-navigation-bar-item icon="candlestick_chart--outlined" value="trade" @click="navigateTo('trade')">交易
         </mdui-navigation-bar-item>
         <mdui-navigation-bar-item icon="people--outlined" value="user" @click="navigateTo('user')">用户
         </mdui-navigation-bar-item>

@@ -5,6 +5,7 @@ import UserView from "@/pages/UserView.vue";
 import LoginView from "@/pages/LoginView.vue";
 import SettingsView from "@/pages/SettingsView.vue";
 import RankingsView from "@/pages/RankingsView.vue";
+import TradeView from "@/pages/TradeView.vue";
 import HelpView from "@/pages/HelpView.vue";
 import AdminMenuPanelView from "@/pages/AdminMenuPanelView.vue";
 import AdminUpdatesView from "@/pages/AdminUpdatesView.vue";
@@ -28,6 +29,7 @@ export const routes: RouteRecordRaw[] = [
     { path: '/login', component: LoginView, name: "login" },
     { path: '/settings', component: SettingsView, name: "settings" },
     { path: '/rankings', component: RankingsView, name: "rankings" },
+    { path: '/trade', component: TradeView, name: "trade" },
     { path: '/help', component: HelpView, name: "help" },
     {
         path: '/admin/menupanel',
