@@ -7,6 +7,7 @@ import { RouterView, useRoute } from 'vue-router';
 const isMobile = ref(false);
 const route = useRoute();
 const isMobileTrade = computed(() => isMobile.value && route.name === 'trade');
+const isAnnualReport = computed(() => route.name === 'annual-report');
 
 function updateWindowWidth() {
 	isMobile.value = window.innerWidth < 768;
@@ -32,7 +33,13 @@ onUnmounted(() => {
 <template>
 	<Toast />
 	<Navigation :isMobile="isMobile" />
-	<main class="container" :class="{ 'mobile-trade-container': isMobileTrade }">
+	<main
+		class="container"
+		:class="{
+			'mobile-trade-container': isMobileTrade,
+			'annual-report-container': isAnnualReport,
+		}"
+	>
 		<RouterView />
 	</main>
 </template>
@@ -43,6 +50,11 @@ onUnmounted(() => {
 	max-width: 1200px;
 	padding: 20px;
 	box-sizing: border-box;
+}
+
+.annual-report-container {
+	max-width: none;
+	padding: 0;
 }
 
 .mobile-trade-container {

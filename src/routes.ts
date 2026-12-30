@@ -30,6 +30,11 @@ export const routes: RouteRecordRaw[] = [
     { path: '/settings', component: SettingsView, name: "settings" },
     { path: '/rankings', component: RankingsView, name: "rankings" },
     { path: '/trade', component: TradeView, name: "trade" },
+    {
+        path: '/annual-report/:year?',
+        component: () => import('@/pages/AnnualReportView.vue'),
+        name: "annual-report",
+    },
     { path: '/help', component: HelpView, name: "help" },
     {
         path: '/admin/menupanel',

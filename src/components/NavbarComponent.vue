@@ -19,9 +19,12 @@ const activeValue = computed(() => {
 });
 
 function hasPendingTradeCode(): boolean {
-    if (route.path === '/trade' && Boolean(route.query.code)) return true;
+    if ((route.path === '/trade' || route.name === 'annual-report') && Boolean(route.query.code)) return true;
     if (new URLSearchParams(window.location.search).get("code")) return true;
-    return window.location.hash.includes('/trade') && window.location.hash.includes('code=');
+    return (
+        (window.location.hash.includes('/trade') || window.location.hash.includes('/annual-report')) &&
+        window.location.hash.includes('code=')
+    );
 }
 
 async function refreshUser() {
@@ -64,6 +67,8 @@ function navigateTo(page: string) {
         </mdui-button-icon>
         <mdui-fab size="small" icon="people--outlined" value="user" @click="navigateTo('user')" slot="top"></mdui-fab>
         <mdui-navigation-rail-item icon="home--outlined" value="home" @click="navigateTo('home')">主页
+        </mdui-navigation-rail-item>
+        <mdui-navigation-rail-item icon="auto_awesome--outlined" value="annual-report" @click="navigateTo('annual-report')">年度报告
         </mdui-navigation-rail-item>
         <mdui-navigation-rail-item icon="candlestick_chart--outlined" value="trade" @click="navigateTo('trade')">交易
         </mdui-navigation-rail-item>

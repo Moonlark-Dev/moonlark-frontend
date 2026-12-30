@@ -67,6 +67,10 @@ function levelExp(level: number): number {
 			</tbody>
 		</table>
 		<p></p>
+		<mdui-button icon="auto_awesome" end-icon="arrow_forward" @click="router.push('/annual-report')">
+			我的年度报告
+		</mdui-button>
+		&nbsp;
 		<mdui-button icon="manage_accounts" end-icon="arrow_forward" @click="router.push('/settings#user')">
 			用户账户设置
 		</mdui-button>
