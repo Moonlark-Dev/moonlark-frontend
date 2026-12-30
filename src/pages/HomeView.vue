@@ -4,11 +4,14 @@ import { useRouter } from 'vue-router';
 import { getCurrentUser, isLoggedIn } from '@/utils/user';
 import { isSuperuser } from '@/utils/menupanel';
 import { fetchLatestUpdate, type UpdateAnnouncement } from '@/utils/updates';
+import { resolveDefaultReportYear } from '@/utils/annualReport';
+import heroArtUrl from '@/assets/annual-report/hero.webp';
 
 const router = useRouter();
 const nickname = ref("用户");
 const superuser = ref(false);
 const announcement = ref<UpdateAnnouncement | null>(null);
+const reportYear = resolveDefaultReportYear();
 
 // 管理后台页面入口：所有 meta.admin 为 true 的路由（如 /admin/menupanel），
 // 后续新增类似管理页面时只需在路由上标记 meta.admin，主页入口会自动出现
@@ -44,6 +47,19 @@ onMounted(async () => {
 <template>
 	<h1>主页</h1>
 	<p>欢迎回来，{{ nickname }}！</p>
+	<button
+		type="button"
+		class="annual-banner"
+		@click="router.push(`/annual-report/${reportYear}`)"
+	>
+		<img class="annual-banner-art" :src="heroArtUrl" alt="Moonlark Annual Report" />
+		<div class="annual-banner-veil" />
+		<div class="annual-banner-body">
+			<span class="annual-banner-kicker">MOONLARK · {{ reportYear }} ANNUAL MEMOIR</span>
+			<strong class="annual-banner-title">{{ reportYear }}《月光备忘录》已开启</strong>
+			<span class="annual-banner-desc">查看你与 Moonlark 这一年的星夜对话、羁绊星图与专属亲笔信 →</span>
+		</div>
+	</button>
 	<mdui-card v-if="announcement" variant="outlined" class="announcement-card">
 		<h2>最新更新 · {{ announcement.title }}</h2>
 		<p class="hint">更新时间：{{ formatAnnouncementTime(announcement.time) }}</p>
@@ -65,6 +81,79 @@ onMounted(async () => {
 </template>
 
 <style scoped lang="scss">
+.annual-banner {
+	position: relative;
+	display: block;
+	width: 67%;
+	margin-bottom: 18px;
+	padding: 24px 26px;
+	border-radius: 16px;
+	border: 1px solid rgba(240, 207, 142, 0.32);
+	background: #0b1126;
+	overflow: hidden;
+	text-align: left;
+	cursor: pointer;
+	transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms ease;
+
+	&:hover {
+		border-color: rgba(240, 207, 142, 0.62);
+	}
+
+	&:active {
+		transform: scale(0.985);
+	}
+}
+
+.annual-banner-art {
+	position: absolute;
+	right: 0;
+	top: 0;
+	width: 58%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center 22%;
+	opacity: 0.72;
+	-webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 52%);
+	mask-image: linear-gradient(90deg, transparent 0%, #000 52%);
+	pointer-events: none;
+}
+
+.annual-banner-veil {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, rgba(10, 15, 36, 0.94) 36%, rgba(10, 15, 36, 0.26) 100%);
+	pointer-events: none;
+}
+
+.annual-banner-body {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 72%;
+}
+
+.annual-banner-kicker {
+	font-size: 11px;
+	letter-spacing: 0.22em;
+	color: #f0cf8e;
+}
+
+.annual-banner-title {
+	font-family: "Noto Serif CJK SC", "Songti SC", Georgia, serif;
+	font-size: 22px;
+	font-weight: 700;
+	color: #fff7e6;
+	letter-spacing: 0.04em;
+}
+
+.annual-banner-desc {
+	font-size: 13.5px;
+	line-height: 1.55;
+	color: rgba(232, 234, 246, 0.8);
+}
+
 .admin-card {
 	padding: 20px;
 	width: 67%;
@@ -91,8 +180,12 @@ onMounted(async () => {
 }
 
 @media (max-width: 767px) {
-	.admin-card, .announcement-card {
+	.annual-banner, .admin-card, .announcement-card {
 		width: 100%;
+	}
+
+	.annual-banner-body {
+		max-width: 85%;
 	}
 }
 </style>
